@@ -86,6 +86,35 @@ namespace Settings {
 		addTranslationRadio(2, fatr::fa_translate_yandex(), false);
 		addTranslationRadio(3, fatr::fa_translate_native(), true);
 
+		FA::Ui::AddModernSectionHeader(container, rpl::single(u"Voice Pitch Shift"_q));
+		const auto pitchCard = FA::Ui::CreateCardContainer(container);
+
+		const auto pitchGroup = std::make_shared<Ui::RadiobuttonGroup>(
+			FASettings::FASettings::getInstance().voicePitchPresetIndex());
+		pitchGroup->setChangedCallback([=](int value) {
+			FASettings::FASettings::getInstance().setVoicePitchPresetIndex(value);
+		});
+
+		const auto addPitchRadio = [&](int value, QString label, bool isLast) {
+			const auto radio = FA::Ui::AddCardRadio(
+				pitchCard,
+				pitchGroup,
+				value,
+				rpl::single(std::move(label)));
+			Settings::FADeepLinkMenu::AttachSettingsContextMenu(
+				radio,
+				u"fa/general/voice-pitch"_q,
+				controller);
+			if (!isLast) {
+				FA::Ui::AddCardDivider(pitchCard);
+			}
+		};
+
+		addPitchRadio(0, u"Off"_q, false);
+		addPitchRadio(1, u"-2.3 semitones"_q, false);
+		addPitchRadio(2, u"-2.4 semitones"_q, false);
+		addPitchRadio(3, u"-2.5 semitones"_q, true);
+
 		FA::Ui::AddModernSectionHeader(container, fatr::fa_general());
 		const auto privacyCard = FA::Ui::CreateCardContainer(container);
 		auto &settings = FASettings::FASettings::getInstance();

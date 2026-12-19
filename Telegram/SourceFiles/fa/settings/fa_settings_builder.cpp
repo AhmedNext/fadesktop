@@ -143,6 +143,15 @@ const auto kFAGeneralMeta = BuildHelper({
 
 	builder.add(nullptr, [] {
 		return SearchEntry{
+			.id = u"fa/general/voice-pitch"_q,
+			.title = u"Voice Pitch Shift"_q,
+			.keywords = { u"voice"_q, u"pitch"_q, u"semitones"_q, u"soundtouch"_q, u"calls"_q, u"microphone"_q },
+			.icon = { &st::menuIconShowAll },
+		};
+	});
+
+	builder.add(nullptr, [] {
+		return SearchEntry{
 			.id = u"fa/general/disable-ads"_q,
 			.title = fatr::fa_disable_ads(fatr::now),
 			.keywords = { u"ads"_q, u"advertising"_q, u"sponsored"_q, u"disable"_q, u"block"_q, u"remove"_q },

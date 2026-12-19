@@ -26,6 +26,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "data/data_peer_values.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "fa/audio/fa_pitch_shift_adm.h"
+#include "fa/settings/fa_settings.h"
 #include "lang/lang_hardcoded.h"
 #include "lang/lang_keys.h"
 #include "main/session/session_show.h"
@@ -39,6 +41,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "webrtc/webrtc_create_adm.h"
 #include "webrtc/webrtc_environment.h"
 #include "webrtc/webrtc_video_track.h"
+
+#include <cmath>
 
 #include <tgcalls/group/GroupInstanceCustomImpl.h>
 #include <tgcalls/VideoCaptureInterface.h>
@@ -3038,6 +3042,8 @@ bool GroupCall::tryCreateController() {
 		});
 	};
 
+	const auto pitchActive = std::abs(
+		FASettings::FASettings::getInstance().voicePitchSemitones()) >= 1e-6;
 	tgcalls::GroupInstanceDescriptor descriptor = {
 		.threads = tgcalls::StaticThreads::getThreads(),
 		.config = tgcalls::GroupConfig{
@@ -3062,7 +3068,7 @@ bool GroupCall::tryCreateController() {
 		},
 		.initialInputDeviceId = captureDeviceIdInitial.value.toStdString(),
 		.initialOutputDeviceId = playbackDeviceIdInitial.value.toStdString(),
-		.createAudioDeviceModule = Webrtc::AudioDeviceModuleCreator(
+		.createAudioDeviceModule = FA::Audio::PitchShiftAudioDeviceModuleCreator(
 			saveSetDeviceIdCallback),
 		.videoCapture = _cameraCapture,
 		.requestCurrentTime = [=, call = base::make_weak(this)](
@@ -3107,6 +3113,7 @@ bool GroupCall::tryCreateController() {
 			});
 			return result;
 		},
+		.disableOutgoingAudioProcessing = pitchActive,
 		.videoContentType = tgcalls::VideoContentType::Generic,
 		.initialEnableNoiseSuppression
 			= settings.groupCallNoiseSuppression(),

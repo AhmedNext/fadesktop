@@ -13,6 +13,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include <QtCore/QDir>
 #include <QtCore/QStandardPaths>
 #include <algorithm>
+#include <cmath>
+#include <iterator>
 #include "core/application.h"
 #include "core/file_utilities.h"
 #include "settings.h"
@@ -20,6 +22,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 namespace FASettings {
 
 namespace {
+
+constexpr double kAllowedVoicePitchSemitones[] = { 0.0, -2.3, -2.4, -2.5 };
 
 QString getSettingsPath() {
 	return cWorkingDir() + qsl("tdata/fa_settings.json");
@@ -94,6 +98,17 @@ void FASettings::validate() {
 	validateRange(_contextMenuShortcutCornerRadius, 0, 20, 20);
 	validateRange(_translationProvider, 0, 3, static_cast<int>(TranslationProvider::Telegram));
 
+	const auto currentPitch = _voicePitchSemitones.current();
+	if (!IsValidVoicePitchSemitones(currentPitch)) {
+		_voicePitchSemitones = 0.0;
+		_voicePitchSemitonesAtomic.store(0.0, std::memory_order_relaxed);
+		modified = true;
+	} else {
+		_voicePitchSemitonesAtomic.store(
+			VoicePitchForPresetIndex(voicePitchPresetIndex()),
+			std::memory_order_relaxed);
+	}
+
 	if (modified) {
 		save();
 	}
@@ -154,6 +169,13 @@ void FASettings::loadFromJson(const QJsonObject &obj) {
 	_contextMenuShortcutHorizontalPadding = obj.contains("context_menu_shortcut_horizontal_padding") ? obj["context_menu_shortcut_horizontal_padding"].toInt() : _contextMenuShortcutHorizontalPadding.current();
 	_contextMenuShortcutCornerRadius = obj.contains("context_menu_shortcut_corner_radius") ? obj["context_menu_shortcut_corner_radius"].toInt() : _contextMenuShortcutCornerRadius.current();
 	_translationProvider = obj.contains("translation_provider") ? obj["translation_provider"].toInt() : _translationProvider.current();
+	if (obj.contains("voice_pitch_semitones") && obj["voice_pitch_semitones"].isDouble()) {
+		const auto pitch = obj["voice_pitch_semitones"].toDouble();
+		_voicePitchSemitones = pitch;
+		_voicePitchSemitonesAtomic.store(
+			IsValidVoicePitchSemitones(pitch) ? pitch : 0.0,
+			std::memory_order_relaxed);
+	}
 }
 
 QJsonObject FASettings::saveToJson() const {
@@ -212,6 +234,7 @@ QJsonObject FASettings::saveToJson() const {
 	obj["context_menu_shortcut_horizontal_padding"] = _contextMenuShortcutHorizontalPadding.current();
 	obj["context_menu_shortcut_corner_radius"] = _contextMenuShortcutCornerRadius.current();
 	obj["translation_provider"] = _translationProvider.current();
+	obj["voice_pitch_semitones"] = _voicePitchSemitones.current();
 
 	return obj;
 }
@@ -554,6 +577,53 @@ void FASettings::setTranslationProvider(int val) {
 	if (_translationProvider.current() == val) return;
 	_translationProvider = val;
 	save();
+}
+
+bool FASettings::IsValidVoicePitchSemitones(double val) {
+	for (const auto allowed : kAllowedVoicePitchSemitones) {
+		if (std::abs(val - allowed) < 1e-6) {
+			return true;
+		}
+	}
+	return false;
+}
+
+double FASettings::VoicePitchForPresetIndex(int index) {
+	if (index < 0 || index >= int(std::size(kAllowedVoicePitchSemitones))) {
+		return 0.0;
+	}
+	return kAllowedVoicePitchSemitones[index];
+}
+
+int FASettings::voicePitchPresetIndex() const {
+	const auto val = _voicePitchSemitones.current();
+	for (int i = 0; i < int(std::size(kAllowedVoicePitchSemitones)); ++i) {
+		if (std::abs(val - kAllowedVoicePitchSemitones[i]) < 1e-6) {
+			return i;
+		}
+	}
+	return 0;
+}
+
+void FASettings::setVoicePitchSemitones(double val) {
+	const auto normalized = [&] {
+		for (const auto allowed : kAllowedVoicePitchSemitones) {
+			if (std::abs(val - allowed) < 1e-6) {
+				return allowed;
+			}
+		}
+		return 0.0;
+	}();
+	_voicePitchSemitonesAtomic.store(normalized, std::memory_order_relaxed);
+	if (std::abs(_voicePitchSemitones.current() - normalized) < 1e-6) {
+		return;
+	}
+	_voicePitchSemitones = normalized;
+	save();
+}
+
+void FASettings::setVoicePitchPresetIndex(int index) {
+	setVoicePitchSemitones(VoicePitchForPresetIndex(index));
 }
 
 } // namespace FASettings

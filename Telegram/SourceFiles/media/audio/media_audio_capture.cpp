@@ -8,6 +8,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "media/audio/media_audio_capture.h"
 
 #include "base/timer.h"
+#include "fa/audio/fa_pitch_shifter.h"
+#include "fa/settings/fa_settings.h"
 #include "ffmpeg/ffmpeg_utility.h"
 #include "media/audio/media_audio_capture_common.h"
 #include "media/audio/media_audio_ffmpeg_loader.h"
@@ -16,7 +18,9 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include <al.h>
 #include <alc.h>
 
+#include <cmath>
 #include <numeric>
+#include <vector>
 
 namespace Media {
 namespace Capture {
@@ -241,6 +245,10 @@ struct Instance::Inner::Private {
 	uint16 waveformPeak = 0;
 	QVector<uchar> waveform;
 
+	FA::Audio::PitchShifter pitchShifter;
+	std::vector<int16_t> pitchOutput;
+	bool pitchActive = false;
+
 	static int ReadData(void *opaque, uint8_t *buf, int buf_size) {
 		auto l = reinterpret_cast<Private*>(opaque);
 
@@ -347,6 +355,9 @@ void Instance::Inner::start(
 	_timer.callEach(50);
 	_captured.clear();
 	_captured.reserve(kCaptureBufferSlice);
+	d->pitchShifter.reset();
+	d->pitchOutput.clear();
+	d->pitchActive = false;
 	DEBUG_LOG(("Audio Capture: started!"));
 }
 
@@ -496,6 +507,26 @@ void Instance::Inner::stop(Fn<void(Result&&)> callback) {
 		}
 		alcCaptureCloseDevice(d->device);
 		d->device = nullptr;
+	}
+
+	if (d->pitchActive) {
+		if (needResult) {
+			d->pitchShifter.flushInt16(d->pitchOutput);
+			if (!d->pitchOutput.empty()) {
+				const auto oldSize = _captured.size();
+				const auto appendBytes = static_cast<int>(
+					d->pitchOutput.size() * sizeof(int16_t));
+				_captured.resize(oldSize + appendBytes);
+				memcpy(
+					_captured.data() + oldSize,
+					d->pitchOutput.data(),
+					appendBytes);
+			}
+		} else {
+			d->pitchShifter.reset();
+		}
+		d->pitchOutput.clear();
+		d->pitchActive = false;
 	}
 
 	// Write what is left
@@ -657,6 +688,50 @@ void Instance::Inner::process() {
 				.frequency = kCaptureFrequency,
 			});
 			return;
+		}
+
+		const auto semitones = FASettings::FASettings::getInstance()
+			.voicePitchSemitones();
+		if (std::abs(semitones) >= 1e-6) {
+			d->pitchShifter.processInt16(
+				reinterpret_cast<const int16_t*>(_captured.constData() + s),
+				static_cast<size_t>(samples),
+				static_cast<uint32_t>(kCaptureFrequency),
+				1,
+				semitones,
+				d->pitchOutput);
+			d->pitchActive = true;
+			const auto shiftedBytes = static_cast<int>(
+				d->pitchOutput.size() * sizeof(int16_t));
+			news = s + shiftedBytes;
+			if (news / kCaptureBufferSlice > s / kCaptureBufferSlice) {
+				_captured.reserve(((news / kCaptureBufferSlice) + 1) * kCaptureBufferSlice);
+			}
+			_captured.resize(news);
+			if (shiftedBytes > 0) {
+				memcpy(_captured.data() + s, d->pitchOutput.data(), shiftedBytes);
+			}
+		} else if (d->pitchActive) {
+			d->pitchShifter.flushInt16(d->pitchOutput);
+			d->pitchActive = false;
+			if (!d->pitchOutput.empty()) {
+				const auto rawBytes = static_cast<int>(samples * sizeof(int16_t));
+				const auto tailBytes = static_cast<int>(
+					d->pitchOutput.size() * sizeof(int16_t));
+				news = s + tailBytes + rawBytes;
+				if (news / kCaptureBufferSlice > s / kCaptureBufferSlice) {
+					_captured.reserve(((news / kCaptureBufferSlice) + 1) * kCaptureBufferSlice);
+				}
+				_captured.resize(news);
+				memmove(
+					_captured.data() + s + tailBytes,
+					_captured.data() + s,
+					rawBytes);
+				memcpy(
+					_captured.data() + s,
+					d->pitchOutput.data(),
+					tailBytes);
+			}
 		}
 
 		// Count new recording level and update view

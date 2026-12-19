@@ -20,6 +20,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "data/data_group_call.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "fa/audio/fa_pitch_shift_adm.h"
+#include "fa/settings/fa_settings.h"
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
@@ -32,6 +34,8 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include "webrtc/webrtc_environment.h"
 #include "webrtc/webrtc_video_track.h"
 #include "window/window_controller.h"
+
+#include <cmath>
 
 #include <tgcalls/Instance.h>
 #include <tgcalls/VideoCaptureInterface.h>
@@ -1153,6 +1157,8 @@ void Call::createAndStartController(const MTPDphoneCall &call) {
 		});
 	};
 
+	const auto pitchActive = std::abs(
+		FASettings::FASettings::getInstance().voicePitchSemitones()) >= 1e-6;
 	tgcalls::Descriptor descriptor = {
 		.version = versionString,
 		.config = tgcalls::Config{
@@ -1162,8 +1168,8 @@ void Call::createAndStartController(const MTPDphoneCall &call) {
 			.dataSaving = tgcalls::DataSaving::Never,
 			.enableP2P = call.is_p2p_allowed(),
 			.enableAEC = false,
-			.enableNS = true,
-			.enableAGC = true,
+			.enableNS = !pitchActive,
+			.enableAGC = !pitchActive,
 			.enableVolumeControl = true,
 			.maxApiLayer = protocol.vmax_layer().v,
 		},
@@ -1212,7 +1218,7 @@ void Call::createAndStartController(const MTPDphoneCall &call) {
 				sendSignalingData(bytes);
 			});
 		},
-		.createAudioDeviceModule = Webrtc::AudioDeviceModuleCreator(
+		.createAudioDeviceModule = FA::Audio::PitchShiftAudioDeviceModuleCreator(
 			saveSetDeviceIdCallback),
 	};
 	if (Logs::DebugEnabled()) {

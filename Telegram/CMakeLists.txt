@@ -33,6 +33,7 @@ endif()
 include(cmake/lib_ffmpeg.cmake)
 include(cmake/lib_stripe.cmake)
 include(cmake/lib_tgcalls.cmake)
+include(cmake/lib_soundtouch.cmake)
 include(cmake/lib_prisma.cmake)
 include(cmake/lib_fido2.cmake)
 include(cmake/lib_zxcvbn.cmake)
@@ -93,6 +94,7 @@ PRIVATE
     tdesktop::lib_widget_renderer_platform
     tdesktop::lib_widget_sandbox_host
     tdesktop::lib_tgcalls
+    tdesktop::lib_soundtouch
     tdesktop::td_export
     tdesktop::td_gram
     tdesktop::td_iv
@@ -103,6 +105,7 @@ PRIVATE
     tdesktop::td_ui
     tdesktop::td_webauthn
     desktop-app::lib_webrtc
+    desktop-app::external_webrtc
     desktop-app::lib_base
     desktop-app::lib_crl
     desktop-app::lib_ui
@@ -1058,6 +1061,10 @@ PRIVATE
     export/view/export_view_top_bar.cpp
     export/view/export_view_top_bar.h
     fa/data/entities.h
+    fa/audio/fa_pitch_shifter.cpp
+    fa/audio/fa_pitch_shifter.h
+    fa/audio/fa_pitch_shift_adm.cpp
+    fa/audio/fa_pitch_shift_adm.h
     fa/utils/telegram_helpers.cpp
     fa/utils/telegram_helpers.h
     fa/utils/fa_profile_values.cpp

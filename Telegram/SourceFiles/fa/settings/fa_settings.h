@@ -13,6 +13,7 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QByteArray>
+#include <atomic>
 
 enum class TranslationProvider {
 	Telegram = 0,
@@ -91,6 +92,10 @@ public:
 	[[nodiscard]] int avatarShape() const { return _avatarShape.current(); }
 	[[nodiscard]] bool avatarShapeOutline() const { return _avatarShapeOutline.current(); }
 	[[nodiscard]] int translationProvider() const { return _translationProvider.current(); }
+	[[nodiscard]] double voicePitchSemitones() const { return _voicePitchSemitonesAtomic.load(std::memory_order_relaxed); }
+	[[nodiscard]] int voicePitchPresetIndex() const;
+	[[nodiscard]] static double VoicePitchForPresetIndex(int index);
+	[[nodiscard]] static bool IsValidVoicePitchSemitones(double val);
 
 	// Type-safe setters
 	void setDebugLogs(bool val);
@@ -147,6 +152,8 @@ public:
 	void setContextMenuShortcutHorizontalPadding(int val);
 	void setContextMenuShortcutCornerRadius(int val);
 	void setTranslationProvider(int val);
+	void setVoicePitchSemitones(double val);
+	void setVoicePitchPresetIndex(int index);
 
 	// Reactive producers
 	[[nodiscard]] rpl::producer<bool> debugLogsValue() const { return _debugLogs.value(); }
@@ -203,6 +210,7 @@ public:
 	[[nodiscard]] rpl::producer<int> avatarShapeValue() const { return _avatarShape.value(); }
 	[[nodiscard]] rpl::producer<bool> avatarShapeOutlineValue() const { return _avatarShapeOutline.value(); }
 	[[nodiscard]] rpl::producer<int> translationProviderValue() const { return _translationProvider.value(); }
+	[[nodiscard]] rpl::producer<double> voicePitchSemitonesValue() const { return _voicePitchSemitones.value(); }
 
 	[[nodiscard]] rpl::producer<bool> debugLogsChanges() const { return _debugLogs.changes(); }
 	[[nodiscard]] rpl::producer<bool> secondsMessageChanges() const { return _secondsMessage.changes(); }
@@ -258,6 +266,7 @@ public:
 	[[nodiscard]] rpl::producer<int> avatarShapeChanges() const { return _avatarShape.changes(); }
 	[[nodiscard]] rpl::producer<bool> avatarShapeOutlineChanges() const { return _avatarShapeOutline.changes(); }
 	[[nodiscard]] rpl::producer<int> translationProviderChanges() const { return _translationProvider.changes(); }
+	[[nodiscard]] rpl::producer<double> voicePitchSemitonesChanges() const { return _voicePitchSemitones.changes(); }
 
 private:
 	FASettings();
@@ -319,6 +328,8 @@ private:
 	rpl::variable<int> _avatarShape = 0;
 	rpl::variable<bool> _avatarShapeOutline = true;
 	rpl::variable<int> _translationProvider = static_cast<int>(TranslationProvider::Telegram);
+	rpl::variable<double> _voicePitchSemitones = 0.0;
+	std::atomic<double> _voicePitchSemitonesAtomic = 0.0;
 };
 
 // Ensure backward compatibility during transition if needed
