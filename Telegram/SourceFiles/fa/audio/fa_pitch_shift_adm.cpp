@@ -14,8 +14,10 @@ https://github.com/fagramdesktop/fadesktop/blob/dev/LEGAL
 #include <modules/audio_device/include/audio_device.h>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace FA::Audio {
@@ -441,15 +443,15 @@ public:
 		return false;
 	}
 
-	int32_t EnableBuiltInAEC(bool enable) override {
+	int32_t EnableBuiltInAEC(bool) override {
 		return -1;
 	}
 
-	int32_t EnableBuiltInAGC(bool enable) override {
+	int32_t EnableBuiltInAGC(bool) override {
 		return -1;
 	}
 
-	int32_t EnableBuiltInNS(bool enable) override {
+	int32_t EnableBuiltInNS(bool) override {
 		return -1;
 	}
 

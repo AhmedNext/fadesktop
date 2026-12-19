@@ -92,7 +92,7 @@ void PitchShifter::ensureConfiguredLocked(
 		if (useRingBuffer) {
 			// Allocate at least 1 second of ring buffer capacity so variable
 			// SoundTouch output bursts never reallocate on the real-time thread.
-			const auto minCapacity = std::max<size_t>(
+			const auto minCapacity = (std::max)<size_t>(
 				size_t(sampleRate) * channels,
 				size_t(48000) * 2);
 			if (_ring.size() < minCapacity) {
@@ -108,7 +108,7 @@ void PitchShifter::ensureConfiguredLocked(
 			_floatOut.resize(chunkSamples);
 		}
 	} else if (useRingBuffer && _ring.empty()) {
-		const auto minCapacity = std::max<size_t>(
+		const auto minCapacity = (std::max)<size_t>(
 			size_t(sampleRate) * channels,
 			size_t(48000) * 2);
 		_ring.resize(minCapacity);
@@ -134,7 +134,7 @@ void PitchShifter::drainToVectorLocked(std::vector<int16_t> &output) {
 	while (true) {
 		const auto receivedFrames = _st->receiveSamples(
 			_floatOut.data(),
-			static_cast<uint>(kDrainChunkFrames));
+			static_cast<unsigned int>(kDrainChunkFrames));
 		if (receivedFrames == 0) {
 			break;
 		}
@@ -152,8 +152,8 @@ size_t PitchShifter::popRingLocked(int16_t *dest, size_t sampleCount) {
 		return 0;
 	}
 	const auto capacity = _ring.size();
-	const auto toRead = std::min(sampleCount, _ringCount);
-	const auto firstPart = std::min(toRead, capacity - _ringRead);
+	const auto toRead = (std::min)(sampleCount, _ringCount);
+	const auto firstPart = (std::min)(toRead, capacity - _ringRead);
 	std::memcpy(
 		dest,
 		_ring.data() + _ringRead,
@@ -174,7 +174,7 @@ void PitchShifter::dropRingFramesLocked(size_t frameCount) {
 	if (_channels == 0 || _ring.empty() || frameCount == 0) {
 		return;
 	}
-	const auto dropSamples = std::min(frameCount * _channels, _ringCount);
+	const auto dropSamples = (std::min)(frameCount * _channels, _ringCount);
 	const auto alignedDrop = (dropSamples / _channels) * _channels;
 	_ringRead = (_ringRead + alignedDrop) % _ring.size();
 	_ringCount -= alignedDrop;
@@ -191,7 +191,7 @@ void PitchShifter::drainToRingLocked() {
 	while (true) {
 		const auto receivedFrames = _st->receiveSamples(
 			_floatOut.data(),
-			static_cast<uint>(kDrainChunkFrames));
+			static_cast<unsigned int>(kDrainChunkFrames));
 		if (receivedFrames == 0) {
 			break;
 		}
@@ -247,7 +247,7 @@ void PitchShifter::processInt16(
 	for (size_t i = 0; i < totalSamples; ++i) {
 		_floatIn[i] = static_cast<float>(input[i]) * kInt16ToFloatScale;
 	}
-	_st->putSamples(_floatIn.data(), static_cast<uint>(frames));
+	_st->putSamples(_floatIn.data(), static_cast<unsigned int>(frames));
 	drainToVectorLocked(output);
 }
 
@@ -293,11 +293,11 @@ void PitchShifter::processRealtimeFrameInt16(
 	for (size_t i = 0; i < totalSamples; ++i) {
 		_floatIn[i] = static_cast<float>(input[i]) * kInt16ToFloatScale;
 	}
-	_st->putSamples(_floatIn.data(), static_cast<uint>(frames));
+	_st->putSamples(_floatIn.data(), static_cast<unsigned int>(frames));
 	drainToRingLocked();
 
 	// Keep real-time latency bounded (max 250 ms queued).
-	const auto maxQueuedFrames = std::max<size_t>(size_t(sampleRate) / 4, frames);
+	const auto maxQueuedFrames = (std::max)<size_t>(size_t(sampleRate) / 4, frames);
 	const auto maxQueuedSamples = maxQueuedFrames * channels;
 	if (_ringCount > maxQueuedSamples) {
 		const auto excessSamples = _ringCount - maxQueuedSamples;
