@@ -1962,7 +1962,7 @@ version: 3
 """)
 
 stage('wallet-engine', """
-version: 3
+version: 4
 depends:patches/wallet-engine.patch
 win:
     SET "GIT_LFS_SKIP_SMUDGE=1"
@@ -1973,6 +1973,10 @@ win_mac:
     cd wallet-engine
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
+win:
+    python -c "import pathlib; [p.write_text(p.read_text(encoding='utf-8').replace('=1.0.229', '=1.0.230').replace('1.0.229', '1.0.230'), encoding='utf-8') for p in map(pathlib.Path, ('Cargo.toml', 'crates/ton-connect-client/Cargo.toml', 'crates/ton-connect-core/Cargo.toml'))]"
+mac:
+    python3 -c "import pathlib; [p.write_text(p.read_text(encoding='utf-8').replace('=1.0.229', '=1.0.230').replace('1.0.229', '1.0.230'), encoding='utf-8') for p in map(pathlib.Path, ('Cargo.toml', 'crates/ton-connect-client/Cargo.toml', 'crates/ton-connect-core/Cargo.toml'))]"
 """)
 
 # Every Rust library is built into one archive. A Rust staticlib carries its
@@ -1991,7 +1995,7 @@ win_mac:
 # flushes a cache whose generated source the CI prune had already deleted.
 # The wallet-engine patch rewrites those sources, so it is a dependency here.
 stage('tdesktop_rust', """
-version: 3.""" + tlottieRevision + '.' + walletEngineRevision + """
+version: 4.""" + tlottieRevision + '.' + walletEngineRevision + """
 depends:patches/wallet-engine.patch
 win:
     SET "RUSTUP_HOME=%THIRDPARTY_DIR%\\rust\\rustup"
@@ -2010,6 +2014,8 @@ winarm:
     SET "RUST_TARGET=aarch64-pc-windows-msvc"
     SET "RUST_BUILD_STD="
 win:
+    cargo update --manifest-path wallet-engine\\Cargo.toml -p serde -p serde_core -p serde_derive -p chacha20 -p pin-project-lite
+    cargo update --manifest-path wallet-engine\\bindgen\\cpp\\Cargo.toml -p serde -p serde_core -p serde_derive
     cargo new --lib --vcs none tdesktop_rust
     cd tdesktop_rust
     echo pub use ::tlottie;> src\\lib.rs
@@ -2039,6 +2045,8 @@ mac:
     export CARGO_HOME=$THIRDPARTY_DIR/rust/cargo
     export RUSTUP_TOOLCHAIN=""" + rustToolchain + """
     export PATH=$CARGO_HOME/bin:$PATH
+    cargo update --manifest-path wallet-engine/Cargo.toml -p serde -p serde_core -p serde_derive -p chacha20 -p pin-project-lite
+    cargo update --manifest-path wallet-engine/bindgen/cpp/Cargo.toml -p serde -p serde_core -p serde_derive
     cargo new --lib --vcs none tdesktop_rust
     cd tdesktop_rust
     printf 'pub use ::tlottie;\\npub use ::wallet_engine;\\n' > src/lib.rs
