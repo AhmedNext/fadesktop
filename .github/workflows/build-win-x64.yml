@@ -261,12 +261,6 @@ jobs:
         shell: pwsh
         run: pwsh -File "$env:TBUILD/$env:REPO_NAME/.github/scripts/set_pagefile_win.ps1" -Size 16gb -Drive "C:"
 
-      - name: Clone DesktopPrivate
-        run: |
-          git clone https://x-access-token:%PAT%@github.com/fagramdesktop/DesktopPrivate.git %TBUILD%\DesktopPrivate
-        env:
-          PAT: ${{ secrets.PAT }}
-
       - name: Set up environment paths
         shell: bash
         run: |
@@ -338,11 +332,16 @@ jobs:
 
       - name: Build Configuration
         shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
         run: |
           echo "TDESKTOP_BUILD_ARCH=x64" >> $GITHUB_ENV
           echo "ARTIFACT_NAME=FAgram_Win-x64" >> $GITHUB_ENV
 
-          API="-D TDESKTOP_API_ID=${{ secrets.API_ID_CONFIG }} -D TDESKTOP_API_HASH=${{ secrets.API_HASH_CONFIG }} -D TDESKTOP_LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}"
+          API="-D TDESKTOP_API_ID=${{ secrets.API_ID_CONFIG }} -D TDESKTOP_API_HASH=${{ secrets.API_HASH_CONFIG }}"
+          if [ -n "$LASTFM_API_KEY" ]; then
+            API="$API -D TDESKTOP_LASTFM_API_KEY=$LASTFM_API_KEY"
+          fi
           echo "TDESKTOP_BUILD_API=$API" >> $GITHUB_ENV
 
       - name: Ensure beta version for CI build
@@ -378,7 +377,7 @@ jobs:
           -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF ^
-          -D DESKTOP_APP_BUILD_PACKER=ON || exit /b 1
+          -D DESKTOP_APP_BUILD_PACKER=OFF || exit /b 1
 
           > "%CFG_MARKER%" echo %CFG_FLAGS%
 
@@ -430,19 +429,6 @@ jobs:
           echo "app_version_str_small=$APP_VERSION_STR_SMALL" >> $GITHUB_OUTPUT
           echo "app_version_str_full=${APP_VERSION_STR}.0" >> $GITHUB_OUTPUT
 
-      - name: Sign OTA update
-        if: env.UPLOAD_ARTIFACT == 'true'
-        run: |
-          cd %TBUILD%\%REPO_NAME%\out\MinSizeRel
-          if not exist modules\x64\TelegramWidgetHelper.exe (
-            echo Error: modules\x64\TelegramWidgetHelper.exe not found!
-            exit /b 1
-          )
-          set "BETA_FLAG="
-          if "%IS_BETA%"=="1" set "BETA_FLAG=-beta"
-          if "${{ inputs.build_type }}"=="ci" set "BETA_FLAG=-beta"
-          Packer.exe -path fagram.exe -path Updater.exe -path modules\x64\TelegramWidgetHelper.exe -version %APP_VERSION% -target win64 %BETA_FLAG%
-
       - name: Prepare artifacts
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
@@ -465,26 +451,12 @@ jobs:
           cd artifact
           7z a -tzip FAgram_Win-x64_%RELEASE_TAG%_portable.zip *.exe icon.ico modules
 
-      - name: Prepare OTA artifact
-        if: env.UPLOAD_ARTIFACT == 'true'
-        run: |
-          cd %TBUILD%\%REPO_NAME%\out\MinSizeRel
-          if not exist ota mkdir ota
-          move tx64upd%APP_VERSION% ota\
-
       - uses: actions/upload-artifact@v7
         name: Upload Release Artifacts
         if: env.UPLOAD_ARTIFACT == 'true'
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.TBUILD }}/${{ env.REPO_NAME }}/artifact/
-
-      - uses: actions/upload-artifact@v7
-        name: Upload OTA Update
-        if: env.UPLOAD_ARTIFACT == 'true'
-        with:
-          name: ota-win64
-          path: ${{ env.TBUILD }}/${{ env.REPO_NAME }}/out/MinSizeRel/ota/
 
   build-installer:
     name: Build Windows x64 Installer
@@ -505,7 +477,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check Telegram upload secrets
+        id: check_secrets
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          if [ -n "$BOT_TOKEN" ] && [ -n "$CHAT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "BOT_TOKEN or CHAT_ID is unset; skipping Telegram upload."
+          fi
+
       - name: Checkout repository
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: actions/checkout@v7
         with:
           sparse-checkout: |
@@ -513,13 +499,15 @@ jobs:
             Telegram/SourceFiles/fa/fa_version.h
 
       - name: Extract TGD version
+        if: steps.check_secrets.outputs.enabled == 'true'
         run: |
           TGD_VERSION=$(grep 'AppTGDVersion' Telegram/SourceFiles/fa/fa_version.h | sed 's/.*"\(.*\)".*/\1/')
           echo "TGD_VERSION=$TGD_VERSION" >> $GITHUB_ENV
 
       - name: Generate changelog
+        if: steps.check_secrets.outputs.enabled == 'true'
         env:
-          GITHUB_TOKEN: ${{ secrets.PAT }}
+          GITHUB_TOKEN: ${{ secrets.PAT || github.token }}
         run: |
           REPO="${{ github.repository }}"
           RUN_ID="${{ github.run_id }}"
@@ -564,26 +552,31 @@ jobs:
           echo "CHANGELOG_EOF" >> $GITHUB_ENV
 
       - name: Set up Python
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Install dependencies
+        if: steps.check_secrets.outputs.enabled == 'true'
         run: pip install kurigram tgcrypto
 
       - name: Download Windows portable artifact
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: actions/download-artifact@v8
         with:
           name: FAgram_Win-x64
           path: artifacts/windows
 
       - name: Download Windows installer artifact
+        if: steps.check_secrets.outputs.enabled == 'true'
         uses: actions/download-artifact@v8
         with:
           name: FAgram_Win-x64_installer
           path: artifacts/windows-installer
 
       - name: Upload Windows builds to Telegram
+        if: steps.check_secrets.outputs.enabled == 'true'
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           API_ID: ${{ secrets.API_ID_CONFIG }}
