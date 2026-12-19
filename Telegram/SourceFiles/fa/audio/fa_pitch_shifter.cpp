@@ -92,7 +92,7 @@ void PitchShifter::ensureConfiguredLocked(
 		if (useRingBuffer) {
 			// Allocate at least 1 second of ring buffer capacity so variable
 			// SoundTouch output bursts never reallocate on the real-time thread.
-			const auto minCapacity = (std::max)<size_t>(
+			const auto minCapacity = (std::max)(
 				size_t(sampleRate) * channels,
 				size_t(48000) * 2);
 			if (_ring.size() < minCapacity) {
@@ -108,7 +108,7 @@ void PitchShifter::ensureConfiguredLocked(
 			_floatOut.resize(chunkSamples);
 		}
 	} else if (useRingBuffer && _ring.empty()) {
-		const auto minCapacity = (std::max)<size_t>(
+		const auto minCapacity = (std::max)(
 			size_t(sampleRate) * channels,
 			size_t(48000) * 2);
 		_ring.resize(minCapacity);
@@ -297,7 +297,7 @@ void PitchShifter::processRealtimeFrameInt16(
 	drainToRingLocked();
 
 	// Keep real-time latency bounded (max 250 ms queued).
-	const auto maxQueuedFrames = (std::max)<size_t>(size_t(sampleRate) / 4, frames);
+	const auto maxQueuedFrames = (std::max)(size_t(sampleRate) / 4, frames);
 	const auto maxQueuedSamples = maxQueuedFrames * channels;
 	if (_ringCount > maxQueuedSamples) {
 		const auto excessSamples = _ringCount - maxQueuedSamples;

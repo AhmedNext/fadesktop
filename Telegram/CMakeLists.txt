@@ -3146,9 +3146,14 @@ target_compile_definitions(Telegram
 PRIVATE
     TDESKTOP_API_ID=${TDESKTOP_API_ID}
     TDESKTOP_API_HASH=${TDESKTOP_API_HASH}
-    TDESKTOP_LASTFM_API_KEY=${TDESKTOP_LASTFM_API_KEY}
     G_LOG_DOMAIN="Telegram"
 )
+if (NOT TDESKTOP_LASTFM_API_KEY STREQUAL "")
+    target_compile_definitions(Telegram
+    PRIVATE
+        TDESKTOP_LASTFM_API_KEY=${TDESKTOP_LASTFM_API_KEY}
+    )
+endif()
 
 get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if (APPLE
